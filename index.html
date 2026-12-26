@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>冒头</title>
+<meta name="apple-mobile-web-app-title" content="冒头">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f7fafa'/%3E%3Cpath d='M0 20h32v5a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7z' fill='%2393c3cf'/%3E%3Crect x='10' y='7' width='12' height='12' rx='3' fill='%23d0342a'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -85,6 +86,17 @@ h1{margin:0;font-size:44px;line-height:1;font-weight:800;letter-spacing:.02em}
 .trend{grid-column:3;grid-row:1/span 2;margin:0}
 .trend svg{display:block;width:100%;height:76px}
 .trend figcaption{margin-top:4px;font-size:12px;color:var(--mute);text-align:right}
+.acts .pin{border:1px solid var(--rise);border-radius:8px;padding:5px 13px;color:var(--rise);font-weight:600;text-decoration:none}
+.acts .pin[aria-pressed=true]{background:var(--rise);color:var(--paper)}
+.why.down,.where em.down{color:var(--mute)}
+.verdict{margin:4px 0 0;font-weight:600}
+.gone{opacity:.5}
+.buoy.down i{background:var(--mute)}
+.buoy.down b{width:fit-content;margin:auto;padding:1px 5px;border-radius:5px;background:var(--paper)}
+.buoy.down i.dot::after{background:var(--mute);bottom:auto;top:-4px}
+.types small{font:600 14px var(--num);margin-left:5px}
+.days[hidden]{display:none}
+footer .send{border:1px solid var(--line);border-radius:8px;background:none;padding:9px 16px;color:var(--ink);margin:4px 0 12px}
 .app.flash{animation:flash 1.6s ease-out}
 @keyframes flash{from{background:var(--water)}}
 .none{padding:40px 0;color:var(--mute);max-width:32em}
@@ -120,14 +132,14 @@ footer p{margin:0 0 8px}
 <header class="wrap">
   <h1>冒头</h1>
   <div class="types" id="types"></div>
-  <div class="days">
+  <div class="days" id="days">
     <button id="older" aria-label="前一天">‹</button>
     <output id="day"></output>
     <button id="newer" aria-label="后一天">›</button>
   </div>
 </header>
 <div class="wrap" id="notes"></div>
-<section class="sea" aria-label="今天冒头最明显的应用"><div class="wrap" id="sea"></div></section>
+<section class="sea" aria-label="今天的名次图"><div class="wrap" id="sea"></div></section>
 <div class="wrap"><div class="names" id="names" aria-hidden="true"></div></div>
 <main class="wrap">
   <div class="tools" id="tools" hidden>
@@ -151,10 +163,17 @@ const el = (tag, props = {}, ...kids) => {
   n.append(...kids.filter(k => k != null && k !== false));
   return n;
 };
-const state = { dates: [], i: 0, day: null, type: 'free', tab: 'movers', genre: '', earn: false, small: false, fresh: false, big: false, show: 30 };
+const state = { dates: [], i: 0, day: null, view: 'charts', type: 'free', tab: 'movers', genre: '', earn: false, small: false, fresh: false, big: false, show: 30 };
+// 盯住的应用存在这个浏览器里；存不了的时候只在本次打开有效
+const KEY = 'maotou:pins';
+let pins = window.DEMO?.pins || [], track = null, brought = '';
+if (!window.DEMO) try { pins = JSON.parse(localStorage.getItem(KEY)) || []; } catch { pins = []; }
+const savePins = () => { if (!window.DEMO) try { localStorage.setItem(KEY, JSON.stringify(pins)); } catch { /* 无痕模式等 */ } };
+const pinOf = id => pins.find(p => p.id === id);
+const makePin = (a, seen, date, key) => ({ id: a.id, name: a.name, dev: a.dev, icon: a.icon, url: a.url, key: key || `${a.trend.cc}-${a.trend.g}-${a.type}`, date, seen });
 const zhDate = d => { const [, m, x] = d.split('-').map(Number); return `${m} 月 ${x} 日`; };
 const get = async p => {
-  if (window.DEMO) return p === 'index' ? DEMO.dates : DEMO.days[p];
+  if (window.DEMO) return p === 'index' ? DEMO.dates : p === 'track' ? DEMO.track : DEMO.days[p];
   const r = await fetch(`data/${p === 'index' ? 'index' : 'days/' + p}.json?t=${Date.now()}`);
   if (!r.ok) throw new Error(r.status);
   return r.json();
@@ -175,7 +194,8 @@ function icon(a) {
   return box;
 }
 const chart = p => state.day.regions[p.cc] + state.day.genres[p.g] + (state.type === 'paid' ? '付费榜' : '榜');
-const top0 = () => state.day.rules[state.type].topRank;
+const chartOf = key => { const [cc, g, t] = key.split('-'); return (state.day.regions[cc] || cc) + (state.day.genres[g] || '') + (t === 'paid' ? '付费榜' : '榜'); };
+const top0 = () => state.view === 'pins' ? 50 : state.day.rules[state.type].topRank;
 
 function why(a) {
   const { rules: R } = state.day, s = [], h = a.hits[0];
@@ -197,21 +217,25 @@ function facts(a) {
   return el('ul', { className: 'facts' }, ...f.map(([t, hot]) => el('li', { textContent: t, className: hot ? 'hot' : '' })));
 }
 
-// 名次 -> 高度：第 1 名在 0.13，水面 0.58 是“前多少名”的门槛（免费榜 50，付费榜 30），水底是榜外
-const depth = r => { const t = top0(); return r == null ? 1 : r <= t ? .13 + (r - 1) / (t - 1) * .45 : .58 + Math.min((r - t) / (200 - t), 1) * .34; };
+// 名次 -> 高度：第 1 名在 0.13，水面 0.58 是“前多少名”的门槛（免费榜 50，付费榜 30），水底是榜外（苹果每个榜只给前 100 名）
+const depth = r => { const t = top0(); return r == null ? 1 : r <= t ? .13 + (r - 1) / (t - 1) * .45 : .58 + Math.min((r - t) / (100 - t), 1) * .34; };
 
-function trend(a) {
-  const t = a.trend, W = 168, H = 76, n = t.ranks.length;
+function gauge(vals, caption, label, mark = -1) {
+  const W = 168, H = 76, n = vals.length;
   const x = i => n === 1 ? W - 8 : 6 + i / (n - 1) * (W - 14);
-  const y = r => (r == null ? .97 : depth(r)) * H;
-  let d = '';
-  t.ranks.forEach(([, r], i) => { d += (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(r).toFixed(1); });
-  const last = t.ranks[n - 1][1];
+  const y = r => (r ? depth(r) : .97) * H;
+  const pts = vals.map((r, i) => [i, r]).filter(([, r]) => r !== -1); // -1 是那天没抓到，直接跳过
+  const d = pts.map(([i, r], k) => (k ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(r).toFixed(1)).join('');
+  const [li, lr] = pts.at(-1) || [0, 0];
   const box = el('figure', { className: 'trend' });
-  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"><rect y="${H * .58}" width="${W}" height="${H * .42}" fill="var(--water)"/><path d="M0 ${H * .58}H${W}" stroke="var(--surface)" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="var(--rise)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M${x(n - 1)} ${y(last)}h.01" stroke="var(--rise)" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
-  box.firstChild.setAttribute('aria-label', `${chart(t)}近 ${n} 天走势，今天第 ${last} 名`);
-  box.append(el('figcaption', { textContent: `${chart(t)}，${n > 1 ? `近 ${n} 天` : '今天'}` }));
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"><rect y="${H * .58}" width="${W}" height="${H * .42}" fill="var(--water)"/><path d="M0 ${H * .58}H${W}" stroke="var(--surface)" vector-effect="non-scaling-stroke"/>${mark > 0 ? `<path d="M${x(mark)} 2V${H}" stroke="var(--mute)" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : ''}<path d="${d}" fill="none" stroke="var(--rise)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M${x(li)} ${y(lr)}h.01" stroke="var(--rise)" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  box.firstChild.setAttribute('aria-label', label);
+  box.append(el('figcaption', { textContent: caption }));
   return box;
+}
+function trend(a) {
+  const t = a.trend, n = t.ranks.length;
+  return gauge(t.ranks.map(r => r[1] || 0), `${chart(t)}，${n > 1 ? `近 ${n} 天` : '今天'}`, `${chart(t)}近 ${n} 天走势，今天第 ${t.ranks[n - 1][1]} 名`);
 }
 
 function where(a) {
@@ -228,7 +252,8 @@ async function copy(text, btn) {
     const t = el('textarea', { value: text }); document.body.append(t); t.select();
     document.execCommand('copy'); t.remove();
   }
-  btn.textContent = '已复制'; setTimeout(() => { btn.textContent = '复制这条'; }, 1500);
+  const old = btn.textContent; btn.textContent = '已复制'; btn.disabled = true;
+  setTimeout(() => { btn.textContent = old; btn.disabled = false; }, 1500);
 }
 
 function row(a) {
@@ -239,45 +264,156 @@ function row(a) {
   more.onclick = () => { const o = n.classList.toggle('open'); more.textContent = o ? '收起' : '展开'; more.setAttribute('aria-expanded', o); };
   const cp = el('button', { type: 'button', textContent: '复制这条' });
   cp.onclick = () => copy(`${a.name}（${a.dev}）\n${why(a)}\n${url}`, cp);
+  const pin = el('button', { type: 'button', className: 'pin' });
+  const paint = () => { const on = !!pinOf(a.id); pin.textContent = on ? '已盯住' : '盯住它'; pin.setAttribute('aria-pressed', on); };
+  pin.onclick = () => {
+    if (pinOf(a.id)) pins = pins.filter(p => p.id !== a.id);
+    else pins.unshift(makePin(a, state.day.date, state.dates[0]));
+    savePins(); paint(); drawTypes();
+  };
+  paint();
   n.append(icon(a),
     el('div', {}, el('h2', { textContent: a.name }), el('div', { className: 'dev', textContent: a.dev })),
     el('div', { className: 'body' },
       el('p', { className: 'why', textContent: why(a) }), facts(a),
       a.desc && el('p', { className: 'desc', textContent: a.desc }), where(a),
-      el('div', { className: 'acts' }, more, url && el('a', { href: url, target: '_blank', rel: 'noopener', textContent: '在 App Store 看' }), cp)),
+      el('div', { className: 'acts' }, pin, more, url && el('a', { href: url, target: '_blank', rel: 'noopener', textContent: '在 App Store 看' }), cp)),
     trend(a));
   return n;
 }
 
 const pass = a => a.type === state.type && (state.type === 'paid' || !state.earn || a.earning) && (state.big || !a.big) && (!state.small || a.small) && (!state.fresh || a.isNew) && (!state.genre || a.genre === state.genre);
 
-function drawSea() {
-  const box = $('sea'), top = state.day.movers.filter(pass).slice(0, 9);
+function sea(items, calm) {
+  const box = $('sea');
   box.replaceChildren(); $('names').replaceChildren();
-  if (!top.length) {
-    box.append(el('p', { className: 'calm', textContent: !state.day.baseline ? '第一天先存底，明天开始就能看出谁在冒头。' : '今天水面很平，这个条件下没有应用冒头。' }));
-    return;
-  }
+  if (!items.length) { box.append(el('p', { className: 'calm', textContent: calm })); return; }
   const mk = (t, p) => { const m = el('span', { className: 'mark', textContent: t }); m.style.top = p; return m; };
   const cols = el('div', { className: 'cols' });
-  for (const a of top) {
-    const h = a.hits[0], lead = h || a.places[0];
-    const from = h ? h.prev : (a.trend.ranks.at(-1 - state.day.rules.spreadDays) || a.trend.ranks[0])[1];
-    const y = depth(lead.rank) * 100, y0 = depth(from) * 100;
-    const line = el('i', { className: from == null ? '' : 'dot' });
-    line.style.top = y + '%'; line.style.height = Math.max(0, y0 - y) + '%';
+  for (const { a, rank, from, label } of items.slice(0, 9)) {
+    const y = Math.min(depth(rank || null), .9) * 100, y0 = depth(from || null) * 100, down = y0 < y;
+    const line = el('i', { className: from ? 'dot' : '' });
+    line.style.top = Math.min(y, y0) + '%'; line.style.height = Math.abs(y0 - y) + '%';
     const ic = icon(a); ic.style.top = y + '%';
-    const num = el('b', { textContent: lead.rank }); num.style.top = y + '%';
-    const b = el('button', { type: 'button', className: 'buoy' }, line, num, ic);
-    b.setAttribute('aria-label', `${a.name}：${why(a)}`);
+    const num = el('b', { textContent: rank || '' }); num.style.top = y + '%';
+    const b = el('button', { type: 'button', className: 'buoy' + (down ? ' down' : '') }, line, num, ic);
+    b.setAttribute('aria-label', `${a.name}：${label}`);
     b.onclick = () => {
-      if (state.tab !== 'movers') { state.tab = 'movers'; draw(); }
+      if (state.view === 'charts' && state.tab !== 'movers') { state.tab = 'movers'; draw(); }
       const t = $('a' + a.id); t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
       t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
     };
     cols.append(b); $('names').append(el('span', { textContent: a.name }));
   }
   box.append(mk('第 1 名', '12%'), mk(`第 ${top0()} 名`, 'calc(58% - 18px)'), mk('榜外', 'calc(100% - 20px)'), cols);
+}
+function drawSea() {
+  sea(state.day.movers.filter(pass).slice(0, 9).map(a => {
+    const h = a.hits[0];
+    return { a, rank: (h || a.places[0]).rank, label: why(a),
+      from: h ? h.prev : (a.trend.ranks.at(-1 - state.day.rules.spreadDays) || a.trend.ranks[0])[1] };
+  }), !state.day.baseline ? '第一天先存底，明天开始就能看出谁在冒头。' : '今天水面很平，这个条件下没有应用冒头。');
+}
+
+// ---------- 盯着的 ----------
+const dayGap = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+function follow(p) {
+  const all = track.ranks[p.id] || {}, D = track.dates, last = D.length - 1, type = p.key.split('-')[2];
+  const vals = all[p.key] || D.map(() => 0);
+  let i1 = last; while (i1 > 0 && vals[i1] === -1) i1--;            // 今天没抓到，就用最近一次的
+  let i0 = Math.max(D.indexOf(p.date), 0); while (i0 < i1 && vals[i0] === -1) i0++;
+  if (p.rank == null && D.includes(p.date)) { p.rank = Math.max(vals[i0], 0); savePins(); }
+  const mine = Object.entries(all).filter(([k]) => k.endsWith('-' + type));
+  const on = i => new Set(mine.filter(([, v]) => v[i] > 0).map(([k]) => k.split('-')[0])).size;
+  const now = Math.max(vals[i1], 0);
+  return { p, vals, i0, last, stale: i1 < last, now, then: p.rank ?? Math.max(vals[i0], 0), mine, days: Math.max(dayGap(p.date, D[last]), 0),
+    regions0: on(i0), regions1: on(last), step: i1 > 0 && now && vals[i1 - 1] > 0 ? vals[i1 - 1] - now : null };
+}
+function followText(f) {
+  const c = chartOf(f.p.key);
+  if (!f.days) return [f.now ? `刚开始盯：现在是${c}第 ${f.now} 名` : `刚开始盯：现在不在${c}前 100`, ''];
+  if (!f.now) return [f.regions1 ? `掉出${c}前 100 了，但还在 ${f.regions1} 个地区的榜上` : '已经掉出所有榜单', 'down'];
+  if (!f.then) return [`回到${c}第 ${f.now} 名`, ''];
+  const diff = f.then - f.now;
+  if (!diff) return [`名次没变，还是${c}第 ${f.now} 名`, 'down'];
+  return diff > 0 ? [`涨了 ${diff} 名：${c}从第 ${f.then} 名到第 ${f.now} 名`, ''] : [`掉了 ${-diff} 名：${c}从第 ${f.then} 名到第 ${f.now} 名`, 'down'];
+}
+function pinRow(f) {
+  const p = f.p, n = el('article', { className: 'app', id: 'a' + p.id }), url = safe(p.url, 'apple.com');
+  const [text, cls] = followText(f);
+  const facts = [f.days ? `盯了 ${f.days} 天` : '下次更新后开始有涨跌',
+    f.days && f.step != null ? (f.step > 0 ? `比前一天升 ${f.step} 名` : f.step < 0 ? `比前一天降 ${-f.step} 名` : '和前一天一样') : '',
+    f.days ? `在榜地区：开始时 ${f.regions0} 个，现在 ${f.regions1} 个` : `现在在 ${f.regions1} 个地区的榜上`,
+    f.stale && '今天没抓到这个榜，用的是前一次的名次'].filter(Boolean);
+  const verdict = f.days < 7 ? '' : !f.now && !f.regions1 ? '没撑住，可以放下了。' : !f.now || f.now - (f.then || 100) >= 20 ? '盯满一周还在榜上，但在往下掉，再观察几天。' : '盯满一周还站得住，可以认真研究了。';
+  const more = el('button', { type: 'button', textContent: '各地区名次' });
+  more.setAttribute('aria-expanded', 'false');
+  more.onclick = () => more.setAttribute('aria-expanded', n.classList.toggle('open'));
+  const off = el('button', { type: 'button', textContent: '不盯了' });
+  off.onclick = () => {
+    if (pinOf(p.id)) pins = pins.filter(x => x.id !== p.id); else pins.unshift(p);
+    const on = !!pinOf(p.id); off.textContent = on ? '不盯了' : '撤销，继续盯'; n.classList.toggle('gone', !on);
+    savePins(); drawTypes();
+  };
+  const spots = f.mine.map(([k, v]) => ({ k, r: Math.max(v[f.last], 0), was: Math.max(v[f.i0], 0) })).filter(x => x.r || x.was)
+    .sort((x, y) => (x.r || 999) - (y.r || 999));
+  const marked = track.dates[f.i0] === p.date && f.i0 > 0 && f.i0 < f.last;
+  n.append(icon(p),
+    el('div', {}, el('h2', { textContent: p.name }), el('div', { className: 'dev', textContent: p.dev })),
+    el('div', { className: 'body' },
+      el('p', { className: 'why ' + cls, textContent: text }),
+      el('ul', { className: 'facts' }, ...facts.map(t => el('li', { textContent: t }))),
+      verdict && el('p', { className: 'verdict', textContent: verdict }),
+      el('ul', { className: 'where' }, ...spots.map(x => el('li', {}, chartOf(x.k), el('b', { textContent: x.r ? ` ${x.r} ` : ' 榜外 ' }),
+        f.days > 0 && x.r > 0 && x.was > 0 && x.r !== x.was && el('em', { className: x.r < x.was ? '' : 'down', textContent: x.r < x.was ? `升 ${x.was - x.r}` : `降 ${x.r - x.was}` }),
+        f.days > 0 && x.r > 0 && !x.was && el('em', { textContent: '新进' })))),
+      el('div', { className: 'acts' }, spots.length > 0 && more, url && el('a', { href: url, target: '_blank', rel: 'noopener', textContent: '在 App Store 看' }), off)),
+    gauge(f.vals, `${chartOf(p.key)}，${f.last ? `近 ${f.last + 1} 天` : '今天'}`, text, marked ? f.i0 : -1));
+  return n;
+}
+// 带到另一台设备：把盯着的写进链接，那边打开时再补全名称和图标
+const pinLink = () => location.href.split('#')[0] + '#p=' + pins.map(p => [p.id, p.key, p.date, p.rank ?? '', p.seen].join('.')).join('_');
+async function bringPins() {
+  const m = location.hash.match(/^#p=([\w.-]+)$/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  let added = 0, lost = 0; const files = {};
+  for (const part of m[1].split('_')) {
+    const [id, key, date, rank, seen] = part.split('.'), D = /^\d{4}-\d\d-\d\d$/;
+    if (!/^\d+$/.test(id) || !/^[a-z]{2}-\d+-(free|paid)$/.test(key) || !D.test(date) || !D.test(seen)) { lost++; continue; }
+    if (pinOf(id)) continue;
+    const day = await (files[seen] ||= get(seen).catch(() => null));
+    const a = day && [...day.movers, ...day.fresh].find(x => x.id === id);
+    if (!a) { lost++; continue; }
+    pins.push({ ...makePin(a, seen, date, key), ...(rank === '' ? {} : { rank: Number(rank) }) }); added++;
+  }
+  savePins(); state.view = 'pins';
+  brought = (added ? `带过来 ${added} 个应用，以后在这台设备上也能看到。` : lost ? '' : '这台设备上已经有这些应用了。') + (lost ? `有 ${lost} 个没带过来，在这台设备上重新点“盯住它”就行。` : '');
+}
+async function drawPins() {
+  $('tools').hidden = true; $('foot').replaceChildren();
+  if (brought) { $('notes').append(el('p', { className: 'note', textContent: brought })); brought = ''; }
+  const none = (calm, t) => { sea([], calm); $('list').replaceChildren(el('p', { className: 'none', textContent: t })); };
+  if (!pins.length) return none('还没有盯着的应用。', '看到感兴趣的应用，点它下面的“盯住它”。以后来这里，就能看到它是涨了还是掉了。');
+  if (!track) try { track = await get('track'); } catch { /* 下面处理 */ }
+  if (state.view !== 'pins') return;
+  if (!track) return none('名次记录还没准备好。', `已经盯住 ${pins.length} 个应用。等 GitHub 的“每日榜单”再跑完一次，刷新这里就能看到名次。`);
+  const rows = pins.map(follow).sort((x, y) => (y.then || 101) - (y.now || 101) - ((x.then || 101) - (x.now || 101)));
+  sea(rows.map(f => ({ a: f.p, rank: f.now, from: f.then, label: followText(f)[0] })), '');
+  $('list').replaceChildren(...rows.map(pinRow));
+  const send = el('button', { type: 'button', className: 'send', textContent: '复制链接，带到手机' });
+  send.onclick = () => copy(pinLink(), send);
+  $('foot').replaceChildren(send,
+    el('p', { textContent: '盯着的应用只记在这台设备上，不会自动同步。把上面的链接发给自己，在另一台设备打开，就能带过去。' }),
+    el('p', { textContent: '涨跌看的是开始盯时它最突出的那个榜；点“各地区名次”能看到全部。走势图里的虚线是开始盯的那天。' }));
+}
+function drawTypes() {
+  $('types').replaceChildren(...[['free', '免费榜'], ['paid', '付费榜'], ['pins', '盯着的']].map(([k, t]) => {
+    const b = el('button', { type: 'button' }, t, k === 'pins' && pins.length > 0 && el('small', { textContent: pins.length }));
+    b.setAttribute('aria-pressed', (state.view === 'pins' ? 'pins' : state.type) === k);
+    b.onclick = () => { if (k === 'pins') state.view = 'pins'; else { state.view = 'charts'; state.type = k; state.show = 30; } draw(); };
+    return b;
+  }));
 }
 
 function draw() {
@@ -286,12 +422,8 @@ function draw() {
   $('older').disabled = state.i >= state.dates.length - 1;
   $('newer').disabled = state.i <= 0;
   $('tools').hidden = false;
-  $('types').replaceChildren(...[['free', '免费榜'], ['paid', '付费榜']].map(([k, t]) => {
-    const b = el('button', { type: 'button', textContent: t });
-    b.setAttribute('aria-pressed', state.type === k);
-    b.onclick = () => { state.type = k; state.show = 30; draw(); };
-    return b;
-  }));
+  drawTypes();
+  $('days').hidden = state.view === 'pins';
   $('earnBox').hidden = state.type === 'paid';
 
   const notes = [];
@@ -300,6 +432,7 @@ function draw() {
   if (!window.DEMO && behind >= 2) notes.push(`数据停在 ${zhDate(state.dates[0])}，已经 ${behind} 天没更新。去 GitHub 仓库的 Actions 页面看看是哪一步报错。`);
   $('notes').replaceChildren(...notes.map(t => el('p', { className: 'note', textContent: t })));
 
+  if (state.view === 'pins') return drawPins();
   drawSea();
   const tabs = [['movers', '冒头的'], ['fresh', '榜上新应用']];
   $('tabs').replaceChildren(...tabs.map(([k, t]) => {
@@ -353,6 +486,7 @@ for (const k of ['small', 'fresh', 'earn', 'big']) $(k).onchange = e => { state[
   try {
     state.dates = await get('index');
     if (!state.dates.length) throw 0;
+    await bringPins();
     await open(0);
   } catch {
     $('sea').replaceChildren(el('p', { className: 'calm', textContent: '还没有榜单数据。' }));

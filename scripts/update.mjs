@@ -284,5 +284,30 @@ for (const dir of [HISTORY, DAYS]) {
 }
 const dates = (await fs.readdir(DAYS)).filter(isDay).map(f => f.slice(0, 10)).sort().reverse();
 await fs.writeFile(path.join(DATA, 'index.json'), JSON.stringify(dates));
+
+// ---------- 6. 给“盯住它”用的名次记录 ----------
+// 凡是在网页上出现过的应用，都记下最近 30 天在每个榜的名次：0 是不在榜，-1 是那天没抓到这个榜
+const TRACK = path.join(DAYS, 'track.json'); // 放在 days 里，部署时会一起发布
+const want = new Set();
+try { for (const id of Object.keys(JSON.parse(await fs.readFile(TRACK, 'utf8')).ranks)) want.add(id); } catch { /* 第一次还没有 */ }
+for (const d of dates) {
+  const x = JSON.parse(await fs.readFile(path.join(DAYS, d + '.json'), 'utf8'));
+  for (const a of [...x.movers, ...x.fresh]) want.add(a.id);
+}
+const trackDates = (await fs.readdir(HISTORY)).filter(isDay).map(f => f.slice(0, 10)).filter(d => d <= today).sort().slice(-30);
+const snaps = [];
+for (const d of trackDates) snaps.push(JSON.parse(await fs.readFile(path.join(HISTORY, d + '.json'), 'utf8')));
+const ranks = {};
+snaps.forEach((s, i) => {
+  for (const [key, list_] of Object.entries(s.charts)) {
+    list_.forEach((id, r) => {
+      if (want.has(id)) ((ranks[id] ||= {})[key] ||= Array(snaps.length).fill(0))[i] = r + 1;
+    });
+  }
+});
+for (const byChart of Object.values(ranks)) {
+  for (const [key, arr] of Object.entries(byChart)) snaps.forEach((s, i) => { if (!s.charts[key]) arr[i] = -1; });
+}
+await fs.writeFile(TRACK, JSON.stringify({ dates: trackDates, ranks }));
 const n = (arr, t) => arr.filter(x => x.type === t).length;
 console.log(`完成：冒头 免费 ${n(keepMovers, 'free')} 付费 ${n(keepMovers, 'paid')}，榜上新应用 免费 ${n(keepFresh, 'free')} 付费 ${n(keepFresh, 'paid')}，对比日期 ${baseline || '无（第一天）'}`);
