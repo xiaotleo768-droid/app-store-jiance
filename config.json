@@ -1,0 +1,31 @@
+{
+  "regions": {
+    "cn": "中国大陆", "hk": "香港", "tw": "台湾", "jp": "日本", "kr": "韩国",
+    "sg": "新加坡", "in": "印度", "id": "印尼", "th": "泰国", "vn": "越南",
+    "us": "美国", "ca": "加拿大", "mx": "墨西哥", "br": "巴西", "gb": "英国",
+    "de": "德国", "fr": "法国", "tr": "土耳其", "sa": "沙特", "au": "澳大利亚"
+  },
+  "genres": { "6007": "效率", "6013": "健康", "6014": "游戏" },
+  "rules": {
+    "free": { "topRank": 50, "climb": 30 },
+    "paid": { "topRank": 30, "climb": 30 },
+    "earningRank": 100,
+    "spreadRegions": 3,
+    "spreadDays": 3,
+    "newAppDays": 90,
+    "smallTeamMaxApps": 5,
+    "smallTeamMaxRatings": 10000
+  },
+  "paidMainRegions": ["cn", "hk", "tw", "jp", "kr", "us", "ca", "gb", "de", "fr", "au"],
+  "keepDays": 60,
+  "bigDevelopers": [
+    "Google", "Microsoft", "Meta Platforms", "WhatsApp", "Instagram", "OpenAI", "Anthropic", "Apple",
+    "Amazon", "AMZN", "ByteDance", "TikTok", "Bytedance", "Lemon Inc", "SPRING (SG)", "Tencent", "Alibaba", "Alipay",
+    "Ant Group", "Baidu", "NetEase", "miHoYo", "COGNOSPHERE", "Xiaomi", "Huawei", "Adobe", "X Corp", "xAI",
+    "Samsung", "Dropbox", "Zoom", "Slack", "Salesforce", "Notion Labs", "Canva", "DeepSeek", "Perplexity",
+    "Supercell", "King", "Playrix", "Roblox", "Electronic Arts", "Activision", "Nintendo", "Niantic", "Ubisoft",
+    "Garena", "KRAFTON", "NEXON", "Netmarble", "Voodoo", "SayGames", "Zynga", "Scopely", "Dream Games", "Moon Active",
+    "Fitbit", "Strava", "Nike", "Garmin", "Peloton", "Flo Health", "WPS", "Kingsoft"
+  ],
+  "excludeKeywords": ["VPN", "Proxy"]
+}

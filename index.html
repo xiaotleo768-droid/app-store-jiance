@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>冒头</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23f7fafa'/%3E%3Cpath d='M0 20h32v5a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7z' fill='%2393c3cf'/%3E%3Crect x='10' y='7' width='12' height='12' rx='3' fill='%23d0342a'/%3E%3C/svg%3E">
+<style>
+:root{
+  --paper:#f7fafa; --ink:#12272f; --mute:#556a73; --line:#d2dee2;
+  --water:#cde3e9; --deep:#a5cbd5; --surface:#4f93a5; --rise:#c92f25; --tile:#fff;
+  --num:"DIN Alternate","Bahnschrift","Roboto Condensed","PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+  color-scheme:light dark;
+}
+@media (prefers-color-scheme:dark){:root{
+  --paper:#102b35; --ink:#e8f1f3; --mute:#9db5bd; --line:#28505d;
+  --water:#1b4755; --deep:#245b6c; --surface:#69b2c5; --rise:#ff8a7c; --tile:#183a46;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.65 "PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--surface);outline-offset:2px;border-radius:4px}
+.wrap{max-width:960px;margin:0 auto;padding-left:20px;padding-right:20px}
+
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;padding-top:28px;padding-bottom:18px}
+h1{margin:0;font-size:44px;line-height:1;font-weight:800;letter-spacing:.02em}
+.days{display:flex;align-items:center;gap:2px;font-size:15px}
+.days button{width:40px;height:40px;border:0;background:none;font-size:20px;border-radius:8px}
+.days button:disabled{opacity:.25;cursor:default}
+.days output{min-width:7.5em;text-align:center;font-weight:600}
+.types{display:flex;gap:4px;margin-right:auto;margin-left:14px}
+.types button{border:0;background:none;padding:7px 14px;border-radius:8px;color:var(--mute);font-size:16px}
+.types button[aria-pressed=true]{background:var(--ink);color:var(--paper);font-weight:600}
+.note{margin:0 0 16px;padding:10px 14px;border-left:3px solid var(--rise);background:var(--tile);font-size:14px}
+
+/* 水位图：水面是第 50 名，图标高度就是今天的名次，红线连到它原来的位置 */
+.sea{position:relative;height:290px;margin:0;background:linear-gradient(var(--water),var(--deep)) 0 100%/100% 42% no-repeat}
+.sea::after{content:"";position:absolute;left:0;right:0;top:58%;border-top:2px solid var(--surface)}
+.sea .wrap{position:relative;height:100%}
+.mark{position:absolute;left:20px;font-size:12px;line-height:1;color:var(--mute);z-index:2}
+.cols{position:absolute;inset:0 20px 0 72px;display:grid;grid-auto-flow:column;grid-auto-columns:1fr}
+.buoy{position:relative;border:0;background:none;padding:0;min-width:0}
+.buoy i{position:absolute;left:50%;width:2px;margin-left:-1px;background:var(--rise)}
+.buoy i.dot::after{content:"";position:absolute;left:-3px;bottom:-4px;width:8px;height:8px;border-radius:50%;background:var(--rise)}
+.buoy .icon{position:absolute;left:50%;transform:translate(-50%,-50%);width:46px;height:46px;z-index:3}
+.buoy b{position:absolute;left:0;right:0;z-index:3;transform:translateY(-46px);font:700 17px/1 var(--num)}
+.names{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:8px 0 0 52px;font-size:12px;line-height:1.35;text-align:center;color:var(--mute)}
+.names span{padding:0 3px;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.calm{display:flex;align-items:flex-start;height:100%;padding-top:44px;font-size:19px;font-weight:600;max-width:24em;margin:0}
+
+.icon{display:block;border-radius:22%;background:var(--tile);overflow:hidden;flex:none;box-shadow:0 0 0 1px rgb(0 40 50/.12)}
+.icon img{display:block;width:100%;height:100%;object-fit:cover}
+.icon.letter{display:grid;place-items:center;font-weight:700;font-size:20px;color:#fff}
+
+.tools{padding-top:26px;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.tabs{display:flex;gap:26px}
+.tabs button{border:0;background:none;padding:6px 0;font-size:19px;font-weight:700;color:var(--mute);border-bottom:3px solid transparent}
+.tabs button[aria-pressed=true]{color:var(--ink);border-color:var(--rise)}
+.tabs small{font:600 15px var(--num);margin-left:5px}
+.filters{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin-top:12px;font-size:15px}
+.genres{display:flex;gap:4px}
+.genres button{border:0;background:none;padding:6px 12px;border-radius:8px;color:var(--mute)}
+.genres button[aria-pressed=true]{background:var(--water);color:var(--ink);font-weight:600}
+.filters label:not([hidden]){display:flex;align-items:center;gap:7px;min-height:36px;cursor:pointer}
+.filters input{width:17px;height:17px;margin:0;accent-color:var(--rise)}
+
+.app{display:grid;grid-template-columns:60px minmax(0,1fr) 168px;gap:4px 18px;padding:24px 0;border-bottom:1px solid var(--line);scroll-margin-top:12px}
+.app>.icon{width:60px;height:60px;grid-row:span 2}
+.app h2{margin:0;font-size:20px;line-height:1.35;overflow-wrap:anywhere}
+.dev{color:var(--mute);font-size:14px;overflow-wrap:anywhere}
+.why{margin:8px 0 0;color:var(--rise);font-weight:600}
+.facts{display:flex;flex-wrap:wrap;gap:2px 16px;margin:4px 0 0;padding:0;list-style:none;font-size:14px;color:var(--mute)}
+.facts .hot{color:var(--ink);font-weight:600}
+.desc{margin:10px 0 0;max-width:38em;font-size:15px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere}
+.open .desc{display:block}
+.where{display:none;flex-wrap:wrap;gap:4px 18px;margin:12px 0 0;padding:0;list-style:none;font-size:14px}
+.open .where{display:flex}
+.where b{font:700 16px var(--num);margin:0 2px}
+.where em{font-style:normal;color:var(--rise)}
+.acts{display:flex;flex-wrap:wrap;gap:4px 20px;margin-top:8px;font-size:14px}
+.acts a,.acts button{border:0;background:none;padding:6px 0;color:var(--ink);text-decoration:underline;text-decoration-color:var(--surface);text-underline-offset:4px}
+.trend{grid-column:3;grid-row:1/span 2;margin:0}
+.trend svg{display:block;width:100%;height:76px}
+.trend figcaption{margin-top:4px;font-size:12px;color:var(--mute);text-align:right}
+.app.flash{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:var(--water)}}
+.none{padding:40px 0;color:var(--mute);max-width:32em}
+.more{display:block;margin:22px auto 0;padding:10px 22px;border:1px solid var(--line);border-radius:8px;background:none}
+
+footer{padding-top:28px;padding-bottom:48px;font-size:14px;color:var(--mute)}
+footer summary{cursor:pointer;padding:6px 0;color:var(--ink)}
+footer ul{margin:6px 0 0;padding-left:1.3em}
+footer p{margin:0 0 8px}
+
+@media (max-width:680px){
+  .wrap{padding-left:16px;padding-right:16px}
+  h1{font-size:36px}
+  header{padding-top:20px;flex-wrap:wrap;row-gap:14px}
+  .types{order:3;width:100%;margin:0 0 0 -2px}
+  .days output{min-width:6.4em}
+  .sea{height:260px}
+  .mark{left:16px}
+  .cols{inset:0 10px 0 58px}
+  .names{padding-left:42px;margin-right:-6px}
+  .cols>:nth-child(n+6),.names>:nth-child(n+6){display:none}
+  .app{grid-template-columns:48px minmax(0,1fr);gap:4px 14px;padding:20px 0}
+  .app>.icon{width:48px;height:48px;grid-row:auto}
+  .body{grid-column:1/-1}
+  .trend{grid-column:1/-1;grid-row:auto;margin-top:10px}
+  .trend svg{height:60px}
+  .trend figcaption{text-align:left}
+}
+@media (prefers-reduced-motion:reduce){.app.flash{animation:none}}
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1>冒头</h1>
+  <div class="types" id="types"></div>
+  <div class="days">
+    <button id="older" aria-label="前一天">‹</button>
+    <output id="day"></output>
+    <button id="newer" aria-label="后一天">›</button>
+  </div>
+</header>
+<div class="wrap" id="notes"></div>
+<section class="sea" aria-label="今天冒头最明显的应用"><div class="wrap" id="sea"></div></section>
+<div class="wrap"><div class="names" id="names" aria-hidden="true"></div></div>
+<main class="wrap">
+  <div class="tools" id="tools" hidden>
+    <div class="tabs" id="tabs"></div>
+    <div class="filters">
+      <div class="genres" id="genres"></div>
+      <label><input type="checkbox" id="small">只看小团队</label>
+      <label id="freshBox"><input type="checkbox" id="fresh"><span></span></label>
+      <label id="earnBox"><input type="checkbox" id="earn">只看在赚钱的</label>
+      <label><input type="checkbox" id="big">也看大厂</label>
+    </div>
+  </div>
+  <div id="list"></div>
+</main>
+<footer class="wrap" id="foot"></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => {
+  const n = Object.assign(document.createElement(tag), props);
+  n.append(...kids.filter(k => k != null && k !== false));
+  return n;
+};
+const state = { dates: [], i: 0, day: null, type: 'free', tab: 'movers', genre: '', earn: false, small: false, fresh: false, big: false, show: 30 };
+const zhDate = d => { const [, m, x] = d.split('-').map(Number); return `${m} 月 ${x} 日`; };
+const get = async p => {
+  if (window.DEMO) return p === 'index' ? DEMO.dates : DEMO.days[p];
+  const r = await fetch(`data/${p === 'index' ? 'index' : 'days/' + p}.json?t=${Date.now()}`);
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+};
+const safe = (u, host) => { try { const x = new URL(u); return x.protocol === 'https:' && x.hostname.endsWith(host) ? x.href : ''; } catch { return ''; } };
+
+function icon(a) {
+  const letter = () => {
+    const t = el('span', { className: 'icon letter', textContent: [...a.name][0] || '?' });
+    t.style.background = `hsl(${(Number(a.id) * 47) % 360} 42% 42%)`;
+    return t;
+  };
+  const src = safe(a.icon, 'mzstatic.com');
+  if (!src) return letter();
+  const img = el('img', { src, alt: '', loading: 'lazy', referrerPolicy: 'no-referrer' });
+  const box = el('span', { className: 'icon' }, img);
+  img.onerror = () => { const l = letter(); l.style.cssText += box.style.cssText; box.replaceWith(l); };
+  return box;
+}
+const chart = p => state.day.regions[p.cc] + state.day.genres[p.g] + (state.type === 'paid' ? '付费榜' : '榜');
+const top0 = () => state.day.rules[state.type].topRank;
+
+function why(a) {
+  const { rules: R } = state.day, s = [], h = a.hits[0];
+  if (a.spread.length) s.push(`${R.spreadDays} 天内在 ${a.spread.length} 个地区冲进前 ${top0()}`);
+  if (h?.type === 'up') s.push(`在${chart(h)}升了 ${h.prev - h.rank} 名，到第 ${h.rank} 名`);
+  if (h?.type === 'new') s.push(`新进${chart(h)}，直接到第 ${h.rank} 名`);
+  if (h?.type === 'back') s.push(`重新回到${chart(h)}，第 ${h.rank} 名`);
+  if (!s.length) s.push(`新应用，目前在${chart(a.places[0])}第 ${a.places[0].rank} 名`);
+  return s.join('；');
+}
+function facts(a) {
+  const f = [];
+  if (a.price) f.push([`售价 ${a.price}`, true]);
+  if (a.earning) f.push([`已经在赚钱，${state.day.regions[a.earning.cc]}${state.day.genres[a.earning.g]}畅销榜第 ${a.earning.rank} 名`, true]);
+  if (a.age != null) f.push([a.age < 0 ? '还没正式上架' : a.age <= 365 ? `上架 ${a.age} 天` : `上架 ${Math.floor(a.age / 365)} 年多`, a.isNew]);
+  if (a.devApps != null) f.push([a.devApps >= 50 ? '开发者有 50 个以上应用' : `开发者共 ${a.devApps} 个应用`, a.small]);
+  if (a.ratings) f.push([`${a.ratings.region} ${a.ratings.count.toLocaleString('zh-CN')} 个评分` + (a.ratings.count ? `，${a.ratings.avg} 分` : '')]);
+  if (a.inCN === false) f.push(['国区查不到', true]);
+  return el('ul', { className: 'facts' }, ...f.map(([t, hot]) => el('li', { textContent: t, className: hot ? 'hot' : '' })));
+}
+
+// 名次 -> 高度：第 1 名在 0.13，水面 0.58 是“前多少名”的门槛（免费榜 50，付费榜 30），水底是榜外
+const depth = r => { const t = top0(); return r == null ? 1 : r <= t ? .13 + (r - 1) / (t - 1) * .45 : .58 + Math.min((r - t) / (200 - t), 1) * .34; };
+
+function trend(a) {
+  const t = a.trend, W = 168, H = 76, n = t.ranks.length;
+  const x = i => n === 1 ? W - 8 : 6 + i / (n - 1) * (W - 14);
+  const y = r => (r == null ? .97 : depth(r)) * H;
+  let d = '';
+  t.ranks.forEach(([, r], i) => { d += (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(r).toFixed(1); });
+  const last = t.ranks[n - 1][1];
+  const box = el('figure', { className: 'trend' });
+  box.innerHTML = `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img"><rect y="${H * .58}" width="${W}" height="${H * .42}" fill="var(--water)"/><path d="M0 ${H * .58}H${W}" stroke="var(--surface)" vector-effect="non-scaling-stroke"/><path d="${d}" fill="none" stroke="var(--rise)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/><path d="M${x(n - 1)} ${y(last)}h.01" stroke="var(--rise)" stroke-width="8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  box.firstChild.setAttribute('aria-label', `${chart(t)}近 ${n} 天走势，今天第 ${last} 名`);
+  box.append(el('figcaption', { textContent: `${chart(t)}，${n > 1 ? `近 ${n} 天` : '今天'}` }));
+  return box;
+}
+
+function where(a) {
+  const seen = new Map(a.places.map(p => [p.cc + p.g, { ...p }]));
+  for (const h of a.hits) seen.set(h.cc + h.g, { ...(seen.get(h.cc + h.g) || {}), ...h });
+  return el('ul', { className: 'where' }, ...[...seen.values()].sort((x, y) => x.rank - y.rank).map(p => el('li', {},
+    chart(p), el('b', { textContent: ` ${p.rank} ` }),
+    p.type === 'up' ? el('em', { textContent: `升 ${p.prev - p.rank}` }) : p.type === 'new' ? el('em', { textContent: '新进' }) : p.type === 'back' ? el('em', { textContent: '回榜' }) : null)));
+}
+
+async function copy(text, btn) {
+  try { await navigator.clipboard.writeText(text); }
+  catch {
+    const t = el('textarea', { value: text }); document.body.append(t); t.select();
+    document.execCommand('copy'); t.remove();
+  }
+  btn.textContent = '已复制'; setTimeout(() => { btn.textContent = '复制这条'; }, 1500);
+}
+
+function row(a) {
+  const n = el('article', { className: 'app', id: 'a' + a.id });
+  const url = safe(a.url, 'apple.com');
+  const more = el('button', { type: 'button', textContent: '展开' });
+  more.setAttribute('aria-expanded', 'false');
+  more.onclick = () => { const o = n.classList.toggle('open'); more.textContent = o ? '收起' : '展开'; more.setAttribute('aria-expanded', o); };
+  const cp = el('button', { type: 'button', textContent: '复制这条' });
+  cp.onclick = () => copy(`${a.name}（${a.dev}）\n${why(a)}\n${url}`, cp);
+  n.append(icon(a),
+    el('div', {}, el('h2', { textContent: a.name }), el('div', { className: 'dev', textContent: a.dev })),
+    el('div', { className: 'body' },
+      el('p', { className: 'why', textContent: why(a) }), facts(a),
+      a.desc && el('p', { className: 'desc', textContent: a.desc }), where(a),
+      el('div', { className: 'acts' }, more, url && el('a', { href: url, target: '_blank', rel: 'noopener', textContent: '在 App Store 看' }), cp)),
+    trend(a));
+  return n;
+}
+
+const pass = a => a.type === state.type && (state.type === 'paid' || !state.earn || a.earning) && (state.big || !a.big) && (!state.small || a.small) && (!state.fresh || a.isNew) && (!state.genre || a.genre === state.genre);
+
+function drawSea() {
+  const box = $('sea'), top = state.day.movers.filter(pass).slice(0, 9);
+  box.replaceChildren(); $('names').replaceChildren();
+  if (!top.length) {
+    box.append(el('p', { className: 'calm', textContent: !state.day.baseline ? '第一天先存底，明天开始就能看出谁在冒头。' : '今天水面很平，这个条件下没有应用冒头。' }));
+    return;
+  }
+  const mk = (t, p) => { const m = el('span', { className: 'mark', textContent: t }); m.style.top = p; return m; };
+  const cols = el('div', { className: 'cols' });
+  for (const a of top) {
+    const h = a.hits[0], lead = h || a.places[0];
+    const from = h ? h.prev : (a.trend.ranks.at(-1 - state.day.rules.spreadDays) || a.trend.ranks[0])[1];
+    const y = depth(lead.rank) * 100, y0 = depth(from) * 100;
+    const line = el('i', { className: from == null ? '' : 'dot' });
+    line.style.top = y + '%'; line.style.height = Math.max(0, y0 - y) + '%';
+    const ic = icon(a); ic.style.top = y + '%';
+    const num = el('b', { textContent: lead.rank }); num.style.top = y + '%';
+    const b = el('button', { type: 'button', className: 'buoy' }, line, num, ic);
+    b.setAttribute('aria-label', `${a.name}：${why(a)}`);
+    b.onclick = () => {
+      if (state.tab !== 'movers') { state.tab = 'movers'; draw(); }
+      const t = $('a' + a.id); t.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+      t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+    };
+    cols.append(b); $('names').append(el('span', { textContent: a.name }));
+  }
+  box.append(mk('第 1 名', '12%'), mk(`第 ${top0()} 名`, 'calc(58% - 18px)'), mk('榜外', 'calc(100% - 20px)'), cols);
+}
+
+function draw() {
+  const d = state.day;
+  $('day').textContent = zhDate(d.date);
+  $('older').disabled = state.i >= state.dates.length - 1;
+  $('newer').disabled = state.i <= 0;
+  $('tools').hidden = false;
+  $('types').replaceChildren(...[['free', '免费榜'], ['paid', '付费榜']].map(([k, t]) => {
+    const b = el('button', { type: 'button', textContent: t });
+    b.setAttribute('aria-pressed', state.type === k);
+    b.onclick = () => { state.type = k; state.show = 30; draw(); };
+    return b;
+  }));
+  $('earnBox').hidden = state.type === 'paid';
+
+  const notes = [];
+  if (window.DEMO) notes.push('这是示例，里面的应用都是编的。部署到 GitHub 跑完第一次后，会换成真实榜单。');
+  const behind = Math.floor((Date.now() - Date.parse(state.dates[0] + 'T00:00:00+08:00')) / 86400000);
+  if (!window.DEMO && behind >= 2) notes.push(`数据停在 ${zhDate(state.dates[0])}，已经 ${behind} 天没更新。去 GitHub 仓库的 Actions 页面看看是哪一步报错。`);
+  $('notes').replaceChildren(...notes.map(t => el('p', { className: 'note', textContent: t })));
+
+  drawSea();
+  const tabs = [['movers', '冒头的'], ['fresh', '榜上新应用']];
+  $('tabs').replaceChildren(...tabs.map(([k, t]) => {
+    const b = el('button', { type: 'button' }, t, el('small', { textContent: d[k].filter(pass).length }));
+    b.setAttribute('aria-pressed', state.tab === k);
+    b.onclick = () => { state.tab = k; state.show = 30; draw(); };
+    return b;
+  }));
+  $('genres').replaceChildren(...[['', '全部'], ...Object.entries(d.genres)].map(([k, t]) => {
+    const b = el('button', { type: 'button', textContent: t });
+    b.setAttribute('aria-pressed', state.genre === k);
+    b.onclick = () => { state.genre = k; state.show = 30; draw(); };
+    return b;
+  }));
+  $('freshBox').lastElementChild.textContent = `只看 ${d.rules.newAppDays} 天内上架的`;
+
+  const items = d[state.tab].filter(pass), list = $('list');
+  list.replaceChildren(...items.slice(0, state.show).map(row));
+  if (!items.length) list.append(el('p', { className: 'none', textContent:
+    state.tab === 'movers' && !d.baseline ? '今天是第一天，还没有可以对比的数据。先看看“榜上新应用”，那里不需要对比。'
+    : '这个条件下没有应用。放宽一下筛选，或者翻到前一天看看。' }));
+  if (items.length > state.show) list.append(el('button', { type: 'button', className: 'more', textContent: `再看 ${Math.min(30, items.length - state.show)} 个`, onclick: () => { state.show += 30; draw(); } }));
+
+  const R = d.rules, c = d.coverage, T = R[state.type], paid = state.type === 'paid';
+  const lost = c.missing.map(k => { const [cc, g, t] = k.split('-'); return d.regions[cc] + d.genres[g] + { free: '免费榜', paid: '付费榜', gross: '畅销榜' }[t]; });
+  $('foot').replaceChildren(
+    el('p', { textContent: `${d.baseline ? `和 ${zhDate(d.baseline)}对比。` : ''}抓到 ${c.ok} / ${c.total} 个榜单` + (lost.length ? `，没抓到：${lost.slice(0, 6).join('、')}${lost.length > 6 ? ` 等 ${lost.length} 个` : ''}。` : '。') }),
+    el('details', {}, el('summary', { textContent: '怎么判断的' }), el('ul', {}, ...[
+      `冒头：新进前 ${T.topRank}，或者升了 ${T.climb} 名以上，或者 ${R.spreadDays} 天内在 ${R.spreadRegions} 个以上地区冲进前 ${T.topRank}。`,
+      paid && '付费榜下载量小，名次容易乱跳，所以标准更严：只在一个小地区有动静的，不算冒头。',
+      `榜上新应用：上架不到 ${R.newAppDays} 天、已经在前 ${T.topRank * 2}，但今天名次没有大变化。`,
+      `已经在赚钱：在任意一个地区进了畅销榜前 ${R.earningRank}。畅销榜按收入排，内购和订阅也算。`,
+      !paid && '免费榜是指下载免费，里面很多应用有内购或订阅。',
+      `小团队：开发者名下不超过 ${R.smallTeamMaxApps} 个应用，而且评分数不到 ${R.smallTeamMaxRatings.toLocaleString('zh-CN')}。这是估计，不是苹果给的标签。`,
+      '国区查不到：在中国大陆的 App Store 里没有查到这个应用。',
+      '只看 iPhone 榜，地区是选出来的 ' + Object.keys(d.regions).length + ' 个，不是全球所有地区。',
+    ].filter(Boolean).map(t => el('li', { textContent: t })))));
+}
+
+async function open(i) {
+  state.i = i; state.show = 30;
+  state.day = await get(state.dates[i]);
+  if (!state.day.baseline) state.tab = 'fresh';
+  draw();
+}
+$('older').onclick = () => open(state.i + 1);
+$('newer').onclick = () => open(state.i - 1);
+for (const k of ['small', 'fresh', 'earn', 'big']) $(k).onchange = e => { state[k] = e.target.checked; state.show = 30; draw(); };
+
+(async () => {
+  try {
+    state.dates = await get('index');
+    if (!state.dates.length) throw 0;
+    await open(0);
+  } catch {
+    $('sea').replaceChildren(el('p', { className: 'calm', textContent: '还没有榜单数据。' }));
+    $('list').replaceChildren(el('p', { className: 'none', textContent: '去 GitHub 仓库的 Actions 页面，点“每日榜单”，再点“Run workflow”。大约十分钟跑完，刷新这里就能看到。' }));
+  }
+})();
+</script>
+</body>
+</html>
